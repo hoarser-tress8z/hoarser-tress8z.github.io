@@ -1,0 +1,91 @@
+{
+  "ignition": {
+    "version": "3.4.0"
+  },
+  "passwd": {
+    "users": [
+      {
+        "name": "bash",
+        "groups": [
+          "wheel"
+        ],
+        "passwordHash": "$y$j9T$Hzy9d6xcdrNujNFffKNga0$Qc27.eUIE2NntMHmK5Nbt2r.PywQOT7lR4LNvjKX2Z0",
+        "sshAuthorizedKeys": [
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAfTz0zV+abDNmYYIsnUzqB0ob5gO+tj0q2QzM+GDxK+"
+        ]
+      }
+    ]
+  },
+  "storage": {
+    "links": [
+      {
+        "path": "/etc/localtime",
+        "target": "/usr/share/zoneinfo/America/New_York",
+        "overwrite": true
+      }
+    ],
+    "files": [
+      {
+        "path": "/etc/hostname",
+        "mode": 420,
+        "overwrite": true,
+        "contents": {
+          "source": "data:,supersonic-taco%0A"
+        }
+      },
+      {
+        "path": "/etc/sudoers.d/bash",
+        "mode": 288,
+        "overwrite": true,
+        "contents": {
+          "source": "data:,bash%20ALL%3D%28ALL%29%20NOPASSWD%3A%20ALL%0A"
+        }
+      },
+      {
+        "path": "/etc/ssh/sshd_config.d/20-hardening.conf",
+        "mode": 384,
+        "overwrite": true,
+        "contents": {
+          "source": "data:,AddressFamily%20inet%0APasswordAuthentication%20no%0AKbdInteractiveAuthentication%20no%0APermitRootLogin%20no%0AAllowUsers%20bash%0AMaxAuthTries%203%0ALoginGraceTime%2030%0AX11Forwarding%20no%0AAllowTcpForwarding%20no%0AAllowAgentForwarding%20no%0A"
+        }
+      },
+      {
+        "path": "/etc/sysconfig/nftables.conf",
+        "mode": 384,
+        "overwrite": true,
+        "contents": {
+          "source": "data:,table%20inet%20host_firewall%0Adelete%20table%20inet%20host_firewall%0Atable%20inet%20host_firewall%20%7B%0A%20%20set%20ssh_ratelimit%20%7B%0A%20%20%20%20type%20ipv4_addr%0A%20%20%20%20flags%20dynamic%2C%20timeout%0A%20%20%20%20size%201024%0A%20%20%20%20timeout%201m%0A%20%20%7D%0A%0A%20%20chain%20input%20%7B%0A%20%20%20%20type%20filter%20hook%20input%20priority%200%3B%20policy%20drop%3B%0A%20%20%20%20iifname%20%22lo%22%20accept%0A%20%20%20%20ct%20state%20established%2Crelated%20accept%0A%20%20%20%20ct%20state%20invalid%20drop%0A%20%20%20%20meta%20nfproto%20ipv4%20udp%20sport%2067%20udp%20dport%2068%20accept%0A%20%20%20%20tcp%20dport%2022%20ct%20state%20new%20add%20%40ssh_ratelimit%20%7B%20ip%20saddr%20limit%20rate%206%2Fminute%20burst%205%20packets%20%7D%20accept%0A%20%20%7D%0A%7D%0A"
+        }
+      },
+      {
+        "path": "/etc/sysctl.d/99-hardening-zram.conf",
+        "mode": 420,
+        "overwrite": true,
+        "contents": {
+          "source": "data:,net.ipv6.conf.all.disable_ipv6%20%3D%201%0Anet.ipv6.conf.default.disable_ipv6%20%3D%201%0Avm.swappiness%20%3D%20100%0Avm.page-cluster%20%3D%200%0A"
+        }
+      },
+      {
+        "path": "/etc/systemd/journald.conf.d/10-max-size.conf",
+        "mode": 420,
+        "overwrite": true,
+        "contents": {
+          "source": "data:,%5BJournal%5D%0ASystemMaxUse%3D1G%0ARuntimeMaxUse%3D200M%0A"
+        }
+      }
+    ]
+  },
+  "systemd": {
+    "units": [
+      {
+        "name": "nftables.service",
+        "enabled": true
+      },
+      {
+        "name": "zram-swap.service",
+        "enabled": true,
+        "contents": "[Unit]\nDescription=Configure 4 GiB zstd zram swap\nDefaultDependencies=no\nAfter=local-fs.target systemd-udevd.service\nBefore=swap.target\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/bin/sh -c 'modprobe zram && udevadm settle && echo zstd > /sys/block/zram0/comp_algorithm && echo 4294967296 > /sys/block/zram0/disksize && mkswap /dev/zram0 && swapon -p 100 /dev/zram0'\nExecStop=/bin/sh -c 'swapoff /dev/zram0 && echo 1 > /sys/block/zram0/reset'\n\n[Install]\nWantedBy=swap.target\n"
+      }
+    ]
+  }
+}
